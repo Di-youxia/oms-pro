@@ -1,0 +1,29 @@
+import { createRouter, createWebHashHistory } from 'vue-router'
+import MainLayout from '@/layout/MainLayout.vue'
+
+const routes = [
+  {
+    path: '/',
+    component: MainLayout,
+    redirect: '/orders',
+    children: [
+      { path: 'orders', name: 'orders', meta: { title: '订单管理' }, component: () => import('@/views/OrderList.vue') },
+      { path: 'orders/:id', name: 'orderDetail', meta: { title: '订单详情' }, component: () => import('@/views/OrderDetail.vue') },
+      { path: 'orders/review', name: 'orderReview', meta: { title: '订单审核' }, component: () => import('@/views/OrderReview.vue') },
+      { path: 'orders/assign', name: 'orderAssign', meta: { title: '仓库分配' }, component: () => import('@/views/WarehouseAssign.vue') },
+      { path: 'orders/customized', name: 'orderCustomized', meta: { title: '定制订单' }, component: () => import('@/views/CustomizedOrders.vue') },
+      { path: 'exceptions', name: 'exceptions', meta: { title: '异常工作台' }, component: () => import('@/views/ExceptionWorkbench.vue') },
+      { path: 'dashboard', name: 'dashboard', meta: { title: '数据看板' }, component: () => import('@/views/Dashboard.vue') },
+      { path: 'settings/permissions', name: 'permissions', meta: { title: '权限管理' }, component: () => import('@/views/Permissions.vue') },
+      { path: 'settings/platforms', name: 'platforms', meta: { title: '平台配置' }, component: () => import('@/views/PlatformConfig.vue') },
+      { path: 'settings/sla', name: 'sla', meta: { title: 'SLA 规则配置' }, component: () => import('@/views/SlaRules.vue') }
+    ]
+  }
+]
+
+const router = createRouter({
+  history: createWebHashHistory(),
+  routes
+})
+
+export default router
