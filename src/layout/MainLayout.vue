@@ -56,7 +56,7 @@ import {
   AppstoreOutlined, FileSearchOutlined, WarningOutlined, BarChartOutlined,
   DeploymentUnitOutlined, EditOutlined, SafetyCertificateOutlined,
   ApiOutlined, ClockCircleOutlined, BellOutlined, QuestionCircleOutlined,
-  AuditOutlined
+  AuditOutlined, CarOutlined
 } from '@ant-design/icons-vue'
 
 const route = useRoute()
@@ -71,6 +71,7 @@ const railMenus = [
   { path: '/dashboard', title: '数据看板', icon: BarChartOutlined },
   { path: '/settings/platforms', title: '平台配置', icon: ApiOutlined },
   { path: '/settings/sla', title: 'SLA 规则配置', icon: ClockCircleOutlined },
+  { path: '/settings/freight-v2', title: '物流运费 V2', icon: CarOutlined },
   { path: '/settings/permissions', title: '权限管理', icon: SafetyCertificateOutlined }
 ]
 

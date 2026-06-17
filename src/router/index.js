@@ -16,7 +16,8 @@ const routes = [
       { path: 'dashboard', name: 'dashboard', meta: { title: '数据看板' }, component: () => import('@/views/Dashboard.vue') },
       { path: 'settings/permissions', name: 'permissions', meta: { title: '权限管理' }, component: () => import('@/views/Permissions.vue') },
       { path: 'settings/platforms', name: 'platforms', meta: { title: '平台配置' }, component: () => import('@/views/PlatformConfig.vue') },
-      { path: 'settings/sla', name: 'sla', meta: { title: 'SLA 规则配置' }, component: () => import('@/views/SlaRules.vue') }
+      { path: 'settings/sla', name: 'sla', meta: { title: 'SLA 规则配置' }, component: () => import('@/views/SlaRules.vue') },
+      { path: 'settings/freight-v2', name: 'freightV2', meta: { title: '物流运费 V2' }, component: () => import('@/views/LogisticsFreightV2.vue') }
     ]
   }
 ]
