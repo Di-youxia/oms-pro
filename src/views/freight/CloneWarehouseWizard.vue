@@ -26,7 +26,6 @@
       <div class="ch-toolbar">
         <a-space>
           <a-button size="small" @click="quickPickWh('all')">全选（除源仓）</a-button>
-          <a-button size="small" @click="quickPickWh('empty')">仅未配置仓库</a-button>
           <a-button size="small" @click="quickPickWh('clear')">清空</a-button>
         </a-space>
         <a-input v-model:value="whKw" placeholder="搜索仓库" size="small" style="width:200px" allow-clear />
@@ -50,7 +49,7 @@
       <div class="ch-toolbar">
         <a-space>
           <a-button size="small" @click="resetTplToSource">恢复为源仓模板</a-button>
-          <a-button size="small" type="primary" ghost @click="fillOpen = true">批量填充模板</a-button>
+          <a-button size="small" @click="fillOpen = true">批量填充模板</a-button>
         </a-space>
         <span class="hint">
           待提交 <b>{{ submitCount }}</b><span v-if="skipCount"> · 已自动跳过 {{ skipCount }} 个已存在组合</span>
@@ -59,8 +58,9 @@
       <a-empty v-if="!newRows.length" description="所有组合均已存在，无需新增" />
       <a-table v-else :columns="tplCols" :data-source="newRows" row-key="key" size="small" bordered
         :pagination="{ pageSize: 10, size: 'small' }" :scroll="{ y: 380 }">
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'tpl'">
+        <template #bodyCell="{ column, record, index }">
+          <template v-if="column.key === 'idx'">{{ index + 1 }}</template>
+          <template v-else-if="column.key === 'tpl'">
             <a-select v-model:value="record.tplId" :options="tplOpts"
               show-search :filter-option="filterOpt" size="small" style="width: 100%" />
           </template>
@@ -180,6 +180,7 @@ const newRows = computed(() => form.tplRows.filter((r) => !r.exists))
 
 // 表格列
 const tplCols = [
+  { title: '序号', key: 'idx', width: 60, align: 'center' },
   { title: '目标仓编码', dataIndex: 'dstWh', width: 130 },
   { title: '目标仓名称', dataIndex: 'dstWhName', width: 160, ellipsis: true },
   { title: '物流渠道编码', dataIndex: 'chCode', width: 160 },

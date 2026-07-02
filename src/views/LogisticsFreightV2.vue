@@ -18,8 +18,6 @@
             :max-tag-count="1" show-search :filter-option="filterOpt" :options="tplOpts" />
           <a-select v-model:value="draft.status" allow-clear placeholder="状态" style="width: 110px"
             :options="[{value:1,label:'启用'},{value:0,label:'停用'}]" />
-          <a-input v-model:value="draft.kw" placeholder="搜索 仓库/渠道/模板..." style="width: 220px" allow-clear
-            @press-enter="onSearch" />
           <a-button type="primary" @click="onSearch">查询</a-button>
           <a-button @click="resetFilter">重置</a-button>
         </div>
@@ -34,7 +32,6 @@
           <a-button :disabled="!selectedIds.length" @click="onBulkAble(1)">批量启用</a-button>
           <a-button :disabled="!selectedIds.length" @click="onBulkAble(0)">批量停用</a-button>
           <a-button :disabled="!selectedIds.length" @click="openBatchCopy">批量复制</a-button>
-          <span v-if="selectedIds.length" class="sel-tag">已选 {{ selectedIds.length }} 项</span>
           <a-tooltip title="导出当前结果"><a-button :icon="h(DownloadOutlined)" /></a-tooltip>
         </a-space>
       </div>
@@ -43,6 +40,12 @@
       <div class="view-body">
         <WarehouseView :filter="filter" v-model:selectedIds="selectedIds" />
       </div>
+    </div>
+
+    <!-- 需求文档（页面底部，可滚动查看） -->
+    <div class="page-card doc-card">
+      <div class="doc-head">需求文档</div>
+      <pre class="doc-body">{{ docContent }}</pre>
     </div>
 
     <!-- 向导抽屉 -->
@@ -66,10 +69,11 @@ import WarehouseView from '@/views/freight/WarehouseView.vue'
 import NewWarehouseWizard from '@/views/freight/NewWarehouseWizard.vue'
 import CloneWarehouseWizard from '@/views/freight/CloneWarehouseWizard.vue'
 import BatchCopyDrawer from '@/views/freight/BatchCopyDrawer.vue'
+import docContent from '@/views/freight/README.md?raw'
 
 // draft 为编辑中的查询条件，filter 为已应用的条件（点查询后才同步）
-const draft = reactive({ wh: [], ch: [], tpl: [], status: undefined, kw: '' })
-const filter = reactive({ wh: [], ch: [], tpl: [], status: undefined, kw: '' })
+const draft = reactive({ wh: [], ch: [], tpl: [], status: undefined })
+const filter = reactive({ wh: [], ch: [], tpl: [], status: undefined })
 const selectedIds = ref([])
 const batchCopyOpen = ref(false)
 const selectedCombos = computed(() =>
@@ -96,11 +100,10 @@ function onSearch() {
   filter.ch = [...draft.ch]
   filter.tpl = [...draft.tpl]
   filter.status = draft.status
-  filter.kw = draft.kw
 }
 function resetFilter() {
   draft.wh = []; draft.ch = []; draft.tpl = []
-  draft.status = undefined; draft.kw = ''
+  draft.status = undefined
   onSearch()
 }
 function onBulkAble(able) {
@@ -127,4 +130,11 @@ function onBatchCopyDone(n) {
 .filters { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1; min-width: 0; }
 .view-body { min-height: 400px; }
 .sel-tag { font-size: 12px; color: #1677ff; padding: 0 4px; }
+.doc-card { padding: 14px 18px; }
+.doc-head { font-size: 14px; font-weight: 600; color: #1f1f1f; margin-bottom: 10px;
+  padding-bottom: 8px; border-bottom: 1px solid #f0f0f0; }
+.doc-body { font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 13px;
+  line-height: 1.85; color: #3f3f3f; white-space: pre-wrap; word-break: break-word;
+  margin: 0; background: #fafbfc; border: 1px solid #f0f0f0; border-radius: 4px;
+  padding: 12px 16px; max-height: 600px; overflow: auto; }
 </style>

@@ -1,18 +1,64 @@
 <template>
   <a-layout class="oms-layout">
     <!-- 左侧图标导航栏 -->
-    <a-layout-sider class="oms-rail" :width="52" theme="dark">
-      <div class="rail-logo">微</div>
-      <div class="rail-menu">
-        <a-tooltip v-for="m in railMenus" :key="m.path" placement="right" :title="m.title">
-          <div
-            class="rail-item"
-            :class="{ active: isActive(m.path) }"
-            @click="go(m.path)"
-          >
-            <component :is="m.icon" />
-          </div>
-        </a-tooltip>
+    <a-layout-sider
+      class="oms-sider"
+      :width="208"
+      :collapsed-width="64"
+      :collapsed="collapsed"
+      :trigger="null"
+      collapsible
+      theme="dark"
+    >
+      <div class="sider-logo">
+        <span v-if="!collapsed">微诚 OMS</span>
+        <span v-else>微</span>
+      </div>
+      <a-menu
+        v-model:selectedKeys="selectedKeys"
+        v-model:openKeys="openKeys"
+        mode="inline"
+        theme="dark"
+        :inline-collapsed="collapsed"
+        class="oms-menu"
+        @click="onMenuClick"
+      >
+        <a-sub-menu key="orders">
+          <template #icon><AppstoreOutlined /></template>
+          <template #title>订单管理</template>
+          <a-menu-item key="/orders">订单列表</a-menu-item>
+          <a-menu-item key="/orders/review">订单审核</a-menu-item>
+          <a-menu-item key="/orders/assign">仓库分配</a-menu-item>
+          <a-menu-item key="/orders/customized">定制订单</a-menu-item>
+        </a-sub-menu>
+        <a-menu-item key="/exceptions">
+          <template #icon><WarningOutlined /></template>
+          <span>异常工作台</span>
+        </a-menu-item>
+        <a-menu-item key="/dashboard">
+          <template #icon><BarChartOutlined /></template>
+          <span>数据看板</span>
+        </a-menu-item>
+        <a-menu-item key="/performance">
+          <template #icon><MonitorOutlined /></template>
+          <span>店铺绩效看板</span>
+        </a-menu-item>
+        <a-menu-item key="/wplus/dashboard">
+          <template #icon><ShopOutlined /></template>
+          <span>W+库存看板</span>
+        </a-menu-item>
+        <a-sub-menu key="settings">
+          <template #icon><SettingOutlined /></template>
+          <template #title>系统设置</template>
+          <a-menu-item key="/settings/platforms">平台配置</a-menu-item>
+          <a-menu-item key="/settings/sla">SLA 规则配置</a-menu-item>
+          <a-menu-item key="/settings/freight-v2">物流运费 V2</a-menu-item>
+          <a-menu-item key="/settings/permissions">权限管理</a-menu-item>
+        </a-sub-menu>
+      </a-menu>
+      <div class="sider-trigger" @click="collapsed = !collapsed">
+        <MenuUnfoldOutlined v-if="collapsed" />
+        <MenuFoldOutlined v-else />
       </div>
     </a-layout-sider>
 
@@ -53,53 +99,66 @@
 import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  AppstoreOutlined, FileSearchOutlined, WarningOutlined, BarChartOutlined,
-  DeploymentUnitOutlined, EditOutlined, SafetyCertificateOutlined,
-  ApiOutlined, ClockCircleOutlined, BellOutlined, QuestionCircleOutlined,
-  AuditOutlined, CarOutlined
+  AppstoreOutlined, WarningOutlined, BarChartOutlined,
+  BellOutlined, QuestionCircleOutlined,
+  MonitorOutlined, SettingOutlined, ShopOutlined,
+  MenuFoldOutlined, MenuUnfoldOutlined
 } from '@ant-design/icons-vue'
 
 const route = useRoute()
 const router = useRouter()
 
-const railMenus = [
-  { path: '/orders', title: '订单管理', icon: AppstoreOutlined },
-  { path: '/orders/review', title: '订单审核', icon: AuditOutlined },
-  { path: '/orders/assign', title: '仓库分配', icon: DeploymentUnitOutlined },
-  { path: '/orders/customized', title: '定制订单', icon: EditOutlined },
-  { path: '/exceptions', title: '异常工作台', icon: WarningOutlined },
-  { path: '/dashboard', title: '数据看板', icon: BarChartOutlined },
-  { path: '/settings/platforms', title: '平台配置', icon: ApiOutlined },
-  { path: '/settings/sla', title: 'SLA 规则配置', icon: ClockCircleOutlined },
-  { path: '/settings/freight-v2', title: '物流运费 V2', icon: CarOutlined },
-  { path: '/settings/permissions', title: '权限管理', icon: SafetyCertificateOutlined }
-]
+const pathTitleMap = {
+  '/orders': '订单列表',
+  '/orders/review': '订单审核',
+  '/orders/assign': '仓库分配',
+  '/orders/customized': '定制订单',
+  '/exceptions': '异常工作台',
+  '/dashboard': '数据看板',
+  '/performance': '店铺绩效看板',
+  '/wplus/dashboard': 'W+库存看板',
+  '/settings/platforms': '平台配置',
+  '/settings/sla': 'SLA 规则配置',
+  '/settings/freight-v2': '物流运费 V2',
+  '/settings/permissions': '权限管理'
+}
 
-const titleOf = (p) => railMenus.find((m) => m.path === p)?.title || '订单详情'
+const collapsed = ref(false)
+const selectedKeys = ref(['/orders'])
+const openKeys = ref(['orders'])
 
-const openedTabs = ref([{ path: '/orders', title: '订单管理' }])
+const openedTabs = ref([{ path: '/orders', title: '订单列表' }])
 const activeTab = ref('/orders')
 
-function syncTab(path) {
-  const base = railMenus.find((m) => m.path === path)
-  const key = base ? path : path
-  if (!openedTabs.value.find((t) => t.path === key)) {
-    openedTabs.value.push({ path: key, title: base ? base.title : '订单详情' })
+function normalizeKey(path) {
+  if (pathTitleMap[path]) return path
+  // 订单详情等深层路由,选中父级「订单列表」
+  if (path.startsWith('/orders/')) return '/orders'
+  return path
+}
+
+function syncFromRoute(path) {
+  const key = normalizeKey(path)
+  selectedKeys.value = [key]
+  if (key.startsWith('/orders')) {
+    if (!openKeys.value.includes('orders')) openKeys.value = [...openKeys.value, 'orders']
+  } else if (key.startsWith('/settings')) {
+    if (!openKeys.value.includes('settings')) openKeys.value = [...openKeys.value, 'settings']
   }
-  activeTab.value = key
+  const tabKey = path
+  const title = pathTitleMap[key] || '订单详情'
+  if (!openedTabs.value.find((t) => t.path === tabKey)) {
+    openedTabs.value.push({ path: tabKey, title })
+  }
+  activeTab.value = tabKey
 }
 
-watch(
-  () => route.path,
-  (p) => syncTab(p),
-  { immediate: true }
-)
+watch(() => route.path, (p) => syncFromRoute(p), { immediate: true })
 
-function isActive(path) {
-  return route.path === path || (path === '/orders' && route.path.startsWith('/orders/') && !railMenus.some((m) => m.path === route.path))
-}
-function go(path) {
-  if (route.path !== path) router.push(path)
+function onMenuClick({ key }) {
+  if (typeof key === 'string' && key.startsWith('/') && route.path !== key) {
+    router.push(key)
+  }
 }
 function onTabChange(key) {
   if (route.path !== key) router.push(key)
@@ -117,18 +176,29 @@ function onTabEdit(targetKey, action) {
 
 <style scoped>
 .oms-layout { height: 100vh; }
-.oms-rail { background: #001529; }
-.rail-logo {
+.oms-sider {
+  background: #001529;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.oms-sider :deep(.ant-layout-sider-children) {
+  display: flex; flex-direction: column; height: 100%;
+}
+.sider-logo {
   height: 48px; display: flex; align-items: center; justify-content: center;
-  color: #fff; font-size: 18px; font-weight: 700; background: #1677ff;
+  color: #fff; font-size: 16px; font-weight: 700; background: #1677ff;
+  letter-spacing: 1px; flex-shrink: 0;
 }
-.rail-menu { padding-top: 6px; }
-.rail-item {
-  height: 44px; display: flex; align-items: center; justify-content: center;
-  color: rgba(255, 255, 255, 0.65); font-size: 18px; cursor: pointer;
+.oms-menu { flex: 1; border-right: 0; overflow-y: auto; }
+.sider-trigger {
+  height: 48px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  color: rgba(255, 255, 255, 0.65); cursor: pointer; font-size: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  transition: color 0.2s, background 0.2s;
 }
-.rail-item:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
-.rail-item.active { color: #fff; background: #1677ff; }
+.sider-trigger:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
 
 .oms-topbar {
   height: 40px; background: #fff; display: flex; align-items: center;

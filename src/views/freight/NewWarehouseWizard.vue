@@ -7,7 +7,7 @@
     <!-- Step 0：选仓库 -->
     <div v-if="step === 0">
       <a-form layout="vertical">
-        <a-form-item label="目标仓库（可直接复用既有仓库主数据）" required>
+        <a-form-item label="目标仓库（可直接复用既有仓库数据）" required>
           <a-select v-model:value="form.whCode" show-search :options="whOpts" :filter-option="filterOpt"
             placeholder="搜索仓库编码或名称" />
         </a-form-item>
@@ -32,7 +32,7 @@
     <div v-else-if="step === 2">
       <div class="ch-toolbar">
         <a-space>
-          <a-button size="small" @click="pasteOpen = true">批量粘贴渠道编码</a-button>
+          <a-button size="small" @click="pasteOpen = true">批量选择渠道编码</a-button>
           <a-button size="small" @click="quickPick('all')">全选</a-button>
           <a-button size="small" @click="quickPick('clear')">清空</a-button>
         </a-space>
@@ -53,7 +53,7 @@
       </div>
       <div class="hint">已选 <b>{{ form.chCodes.length }}</b> 个渠道（已配渠道自动排除）</div>
 
-      <a-modal v-model:open="pasteOpen" title="批量粘贴渠道编码" width="520" @ok="applyPaste">
+      <a-modal v-model:open="pasteOpen" title="批量选择渠道编码" :width="380" @ok="applyPaste">
         <a-textarea v-model:value="pasteText" :rows="8"
           placeholder="一行一个，或用逗号 / 空格 / 分号分隔。例如：&#10;US_FEDEX_GROUND&#10;TEMU_GOFO" />
         <div class="hint">将匹配 <b>渠道编码</b>，未匹配或已配置的会忽略并提示</div>

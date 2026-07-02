@@ -2,7 +2,6 @@
   <div class="two-pane">
     <!-- 左侧仓库列表 -->
     <div class="pane-left">
-      <a-input v-model:value="kw" placeholder="搜索仓库..." allow-clear size="small" />
       <div class="pane-left-tip">单击筛选 · 双击取消</div>
       <div class="entity-list">
         <div class="entity-row all-row" :class="{ active: !selected }"
@@ -20,9 +19,6 @@
             <div class="entity-code">{{ w.code }}</div>
             <div class="entity-name">{{ w.name }}</div>
           </div>
-          <a-tag :color="w.enabled > 0 ? 'blue' : 'default'" class="entity-stat">
-            {{ w.enabled }}/{{ w.total }}
-          </a-tag>
         </div>
       </div>
     </div>
@@ -59,17 +55,36 @@
           <template v-else-if="column.key === 'able'">
             <a-switch :checked="record.able === 1" size="small" @change="(v) => toggleAble(record, v)" />
           </template>
+          <template v-else-if="column.key === 'action'">
+            <a-button type="link" size="small" @click="openEdit(record)">编辑</a-button>
+          </template>
         </template>
       </a-table>
     </div>
 
+    <!-- 编辑运费 -->
+    <a-modal v-model:open="editOpen" title="编辑物流运费" :width="460" @ok="onEditOk" :ok-text="'确定'" :cancel-text="'取消'">
+      <a-form layout="vertical" :model="editForm" class="edit-form">
+        <a-form-item label="仓库" required>
+          <a-select v-model:value="editForm.whCode" show-search :options="whOpts" :filter-option="filterOpt" />
+        </a-form-item>
+        <a-form-item label="物流渠道" required>
+          <a-select v-model:value="editForm.chCode" show-search :options="chOpts" :filter-option="filterOpt" />
+        </a-form-item>
+        <a-form-item label="运费模板" required>
+          <a-select v-model:value="editForm.tplId" show-search :options="tplOpts" :filter-option="filterOpt" />
+        </a-form-item>
+      </a-form>
+    </a-modal>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, reactive, computed, watch } from 'vue'
+import { message } from 'ant-design-vue'
 import {
-  state, warehousesWithStat, combosByWh, getTemplate, getChannel, getWarehouse,
+  state, warehousesWithStat, channelsWithStat, templatesWithStat,
+  combosByWh, getCombo, getTemplate, getChannel, getWarehouse,
   tplColor, updateCombo
 } from '@/views/freight/freightStore'
 
@@ -78,7 +93,6 @@ const props = defineProps({
   selectedIds: { type: Array, default: () => [] }
 })
 const emit = defineEmits(['update:selectedIds'])
-const kw = ref('')
 const selected = ref('')
 const selectedKeys = computed({
   get: () => props.selectedIds,
@@ -89,9 +103,6 @@ const whList = computed(() => {
   const f = props.filter
   let list = warehousesWithStat.value
   if (f.wh && f.wh.length) list = list.filter((w) => f.wh.includes(w.code))
-  const k = (kw.value || f.kw || '').toLowerCase().trim()
-  if (k) list = list.filter((w) =>
-    w.code.toLowerCase().includes(k) || w.name.toLowerCase().includes(k))
   return list
 })
 const cur = computed(() => selected.value
@@ -112,20 +123,22 @@ const rows = computed(() => {
 const colsSingle = [
   { title: '物流渠道编码', dataIndex: 'chCode', width: 180 },
   { title: '物流渠道名称', key: 'chName', width: 200 },
-  { title: '运费模板', key: 'tpl' },
+  { title: '运费模板', key: 'tpl', width: 240 },
   { title: '状态', key: 'able', width: 80 },
   { title: '创建人', dataIndex: 'createdBy', width: 100 },
-  { title: '更新时间', dataIndex: 'updatedAt', width: 150 }
+  { title: '更新时间', dataIndex: 'updatedAt', width: 150 },
+  { title: '操作', key: 'action', width: 80 }
 ]
 const colsAll = [
-  { title: '仓库编码', dataIndex: 'whCode', width: 130 },
-  { title: '仓库名称', key: 'whName', width: 200 },
-  { title: '物流渠道编码', dataIndex: 'chCode', width: 180 },
-  { title: '物流渠道名称', key: 'chName', width: 200 },
-  { title: '运费模板', key: 'tpl' },
-  { title: '状态', key: 'able', width: 80 },
-  { title: '创建人', dataIndex: 'createdBy', width: 100 },
-  { title: '更新时间', dataIndex: 'updatedAt', width: 150 }
+  { title: '仓库编码', dataIndex: 'whCode', width: 110 },
+  { title: '仓库名称', key: 'whName', width: 150 },
+  { title: '物流渠道编码', dataIndex: 'chCode', width: 150 },
+  { title: '物流渠道名称', key: 'chName', width: 160 },
+  { title: '运费模板', key: 'tpl', width: 200 },
+  { title: '状态', key: 'able', width: 60 },
+  { title: '创建人', dataIndex: 'createdBy', width: 80 },
+  { title: '更新时间', dataIndex: 'updatedAt', width: 140 },
+  { title: '操作', key: 'action', width: 70 }
 ]
 const cols = computed(() => cur.value ? colsSingle : colsAll)
 
@@ -140,6 +153,44 @@ const tplName = (id) => getTemplate(id)?.name || ''
 const chName = (code) => getChannel(code)?.name || ''
 const whName = (code) => getWarehouse(code)?.name || ''
 const toggleAble = (r, v) => updateCombo(r.id, { able: v ? 1 : 0 })
+
+// —— 编辑运费 ——
+const editOpen = ref(false)
+const editForm = reactive({ id: null, whCode: undefined, chCode: undefined, tplId: undefined })
+const filterOpt = (input, option) =>
+  (option.label || '').toLowerCase().includes(input.toLowerCase())
+const whOpts = computed(() => warehousesWithStat.value.map((w) => ({
+  value: w.code, label: `${w.code}[${w.name}]`
+})))
+const chOpts = computed(() => channelsWithStat.value.map((c) => ({
+  value: c.code, label: `${c.code}[${c.name}]`
+})))
+const tplOpts = computed(() => templatesWithStat.value.map((t) => ({
+  value: t.id, label: t.name
+})))
+function openEdit(record) {
+  editForm.id = record.id
+  editForm.whCode = record.whCode
+  editForm.chCode = record.chCode
+  editForm.tplId = record.tplId
+  editOpen.value = true
+}
+function onEditOk() {
+  if (!editForm.whCode || !editForm.chCode || !editForm.tplId) {
+    message.warning('请完整选择仓库、物流渠道与运费模板'); return
+  }
+  // 唯一性校验：若 (仓+渠) 已被其他记录占用，禁止保存
+  const dup = getCombo(editForm.whCode, editForm.chCode)
+  if (dup && dup.id !== editForm.id) {
+    message.error(`该仓库 + 物流渠道组合已存在（${editForm.whCode} · ${editForm.chCode}），无法保存`)
+    return
+  }
+  updateCombo(editForm.id, {
+    whCode: editForm.whCode, chCode: editForm.chCode, tplId: editForm.tplId
+  })
+  message.success('已保存')
+  editOpen.value = false
+}
 </script>
 
 <style scoped>
