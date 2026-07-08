@@ -25,6 +25,7 @@ export const operationModuleDefaults = {
   redundant: { visible: true, span: 3, rows: 2 },
   achievement: { visible: true, span: 7, rows: 2 },
   daily: { visible: true, span: 12, rows: 3 },
+  storePerformance: { visible: true, span: 12, rows: 2 },
   skuFlow: { visible: true, span: 12, rows: 1 },
   ageAnalysis: { visible: true, span: 12, rows: 3 }
 }
@@ -35,6 +36,7 @@ export const operationModuleMeta = [
   { id: 'redundant', title: '冗余SKU' },
   { id: 'achievement', title: '业绩达成(预计)' },
   { id: 'daily', title: '每日业绩(预计)' },
+  { id: 'storePerformance', title: '店铺绩效监控' },
   { id: 'skuFlow', title: 'SKU全链路库存' },
   { id: 'ageAnalysis', title: '库龄分析' }
 ]
