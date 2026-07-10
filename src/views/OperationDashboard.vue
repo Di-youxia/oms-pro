@@ -295,6 +295,59 @@
               </div>
             </div>
 
+            <div v-else-if="module.id === 'storePerformance'" class="store-performance-board">
+              <div class="store-performance-board__header">
+                <div class="summary-info">
+                  <span class="summary-item">
+                    <span class="summary-icon good">🟢</span>
+                    {{ performanceSummary.normal }} 正常
+                  </span>
+                  <span class="summary-item">
+                    <span class="summary-icon warn">⚠️</span>
+                    {{ performanceSummary.warning }} 预警
+                  </span>
+                  <span class="summary-item">
+                    <span class="summary-icon bad">🔴</span>
+                    {{ performanceSummary.bad }} 异常
+                  </span>
+                </div>
+                <a-button size="small" type="primary" @click="refreshPerformance">
+                  <ReloadOutlined />
+                  刷新全部
+                </a-button>
+              </div>
+
+              <div class="platform-section">
+                <div class="platform-header">
+                  <ShoppingOutlined class="platform-icon" />
+                  <span class="platform-title">Amazon 店铺 ({{ amazonStores.length }} 个)</span>
+                </div>
+                <div class="store-cards-grid">
+                  <StorePerformanceCard
+                    v-for="store in amazonStores"
+                    :key="store.code"
+                    :store="store"
+                    platform="amazon"
+                  />
+                </div>
+              </div>
+
+              <div class="platform-section">
+                <div class="platform-header">
+                  <ShoppingCartOutlined class="platform-icon" />
+                  <span class="platform-title">Walmart 店铺 ({{ walmartStores.length }} 个)</span>
+                </div>
+                <div class="store-cards-grid">
+                  <StorePerformanceCard
+                    v-for="store in walmartStores"
+                    :key="store.code"
+                    :store="store"
+                    platform="walmart"
+                  />
+                </div>
+              </div>
+            </div>
+
             <div v-else-if="module.id === 'skuFlow'" class="sku-board">
               <div class="sku-board__filters">
                 <div class="sku-filter-group">
@@ -569,6 +622,7 @@
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import { message, Modal } from 'ant-design-vue'
+import StorePerformanceCard from '@/components/StorePerformance/StorePerformanceCard.vue'
 import {
   AppstoreOutlined,
   RocketOutlined,
@@ -623,6 +677,7 @@ import {
   todoSections,
   warehouseTypeOptions
 } from '@/mock/operationDashboard'
+import { AMAZON_STORES, WALMART_STORES } from '@/mock/storePerformance'
 
 const navIconMap = {
   search: SearchOutlined,
@@ -713,6 +768,37 @@ const pickerState = reactive({
 })
 
 const ageRows = createAgeRows()
+
+// 店铺绩效数据
+const amazonStores = ref(AMAZON_STORES)
+const walmartStores = ref(WALMART_STORES)
+
+// 店铺绩效汇总
+const performanceSummary = computed(() => {
+  const allStores = [...amazonStores.value, ...walmartStores.value]
+  let normal = 0
+  let warning = 0
+  let bad = 0
+
+  allStores.forEach(store => {
+    const hasWarning = store.exceptionOrders > 0
+    const hasBad = store.exceptionOrders > 10
+
+    if (hasBad) bad++
+    else if (hasWarning) warning++
+    else normal++
+  })
+
+  return { normal, warning, bad }
+})
+
+// 刷新店铺绩效数据
+function refreshPerformance() {
+  message.loading('正在刷新店铺绩效数据...', 1)
+  setTimeout(() => {
+    message.success('店铺绩效数据已刷新')
+  }, 1000)
+}
 
 const visibleModules = computed(() =>
   moduleOrder.value
@@ -2082,6 +2168,73 @@ applyAgeFilters()
   }
 }
 
+/* 店铺绩效模块样式 */
+.store-performance-board {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.store-performance-board__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #edf1f6;
+}
+
+.summary-info {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.summary-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: #344256;
+  font-weight: 500;
+}
+
+.summary-icon {
+  font-size: 16px;
+}
+
+.platform-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.platform-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #344256;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.platform-icon {
+  font-size: 18px;
+  color: #48af6d;
+}
+
+.platform-title {
+  color: #49566a;
+}
+
+.store-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+}
+
 @media (max-width: 1360px) {
   .stocking-board,
   .achievement-board__panes,
@@ -2096,6 +2249,10 @@ applyAgeFilters()
 
   .operation-module {
     grid-column: span 6 !important;
+  }
+
+  .store-cards-grid {
+    grid-template-columns: 1fr;
   }
 }
 </style>
