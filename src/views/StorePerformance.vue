@@ -157,8 +157,9 @@
 </template>
 
 <script setup>
-import { ref, computed, h } from 'vue'
+import { ref, computed, h, watch } from 'vue'
 import { message, Empty } from 'ant-design-vue'
+import { useRoute } from 'vue-router'
 import {
   ReloadOutlined, SyncOutlined,
   CheckCircleFilled, ExclamationCircleFilled, CloseCircleFilled
@@ -166,6 +167,7 @@ import {
 import { PERFORMANCE_PLATFORMS, computePlatformValues, getStatus } from '@/mock/storePerformance'
 
 const emptyImage = Empty.PRESENTED_IMAGE_SIMPLE
+const route = useRoute()
 
 // 顶部状态
 const platforms = PERFORMANCE_PLATFORMS
@@ -303,6 +305,28 @@ function onExpand(expanded, record) {
   else expandedKeys.value = expandedKeys.value.filter((k) => k !== record.code)
 }
 
+function applyRouteSelection() {
+  const platform = typeof route.query.platform === 'string' ? route.query.platform : ''
+  const shop = typeof route.query.shop === 'string' ? route.query.shop : ''
+
+  if (platform && platforms.some((item) => item.key === platform)) {
+    activePlatform.value = platform
+  }
+
+  if (!shop) return
+
+  const currentPlatform = platforms.find((item) => item.key === activePlatform.value)
+  if (!currentPlatform) return
+
+  const matchedStore = currentPlatform.stores.find((item) =>
+    item.erp === shop || item.code === shop || item.name === shop
+  )
+
+  if (matchedStore) {
+    expandedKeys.value = [matchedStore.code]
+  }
+}
+
 function focusIndicator(key) {
   message.info(`已在下方店铺表高亮 ${key} 列（原型示意）`)
 }
@@ -320,6 +344,14 @@ const PerfCell = {
     }
   }
 }
+
+watch(
+  () => [route.query.platform, route.query.shop],
+  () => {
+    applyRouteSelection()
+  },
+  { immediate: true }
+)
 </script>
 
 <style scoped>

@@ -295,6 +295,8 @@
               </div>
             </div>
 
+            <StorePerformanceModule v-else-if="module.id === 'storePerformance'" ref="storePerformanceModuleRef" />
+
             <div v-else-if="module.id === 'skuFlow'" class="sku-board">
               <div class="sku-board__filters">
                 <div class="sku-filter-group">
@@ -569,6 +571,7 @@
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import { message, Modal } from 'ant-design-vue'
+import StorePerformanceModule from '@/components/dashboard/StorePerformanceModule.vue'
 import {
   AppstoreOutlined,
   RocketOutlined,
@@ -651,6 +654,7 @@ const moduleSettingsOpen = ref(false)
 const refreshingModules = ref([])
 const dragArmed = ref('')
 const draggedModuleId = ref('')
+const storePerformanceModuleRef = ref()
 
 const destinationPrompt = reactive({
   open: false,
@@ -937,13 +941,23 @@ function removeModule(moduleId) {
   })
 }
 
-function refreshModule(moduleId) {
+async function refreshModule(moduleId) {
   if (refreshingModules.value.includes(moduleId)) return
   refreshingModules.value = [...refreshingModules.value, moduleId]
-  window.setTimeout(() => {
-    refreshingModules.value = refreshingModules.value.filter((item) => item !== moduleId)
+
+  try {
+    if (moduleId === 'storePerformance' && storePerformanceModuleRef.value?.refreshAll) {
+      await storePerformanceModuleRef.value.refreshAll()
+      return
+    }
+
+    await new Promise((resolve) => {
+      window.setTimeout(resolve, 900)
+    })
     message.success('模块数据已刷新')
-  }, 900)
+  } finally {
+    refreshingModules.value = refreshingModules.value.filter((item) => item !== moduleId)
+  }
 }
 
 function showDestination(label, detail = '', route = '') {
