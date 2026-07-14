@@ -25,7 +25,7 @@ export const operationModuleDefaults = {
   redundant: { visible: true, span: 3, rows: 2 },
   achievement: { visible: true, span: 7, rows: 2 },
   daily: { visible: true, span: 12, rows: 3 },
-  storePerformance: { visible: true, span: 12, rows: 4 },
+  storePerformance: { visible: true, span: 12, rows: 3 },
   skuFlow: { visible: true, span: 12, rows: 1 },
   ageAnalysis: { visible: true, span: 12, rows: 3 }
 }

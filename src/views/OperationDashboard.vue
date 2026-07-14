@@ -1,40 +1,6 @@
 <template>
   <div class="operation-shell">
-    <aside class="operation-sidebar">
-      <div class="operation-sidebar__brand">
-        <div class="operation-sidebar__logo">
-          <RocketOutlined />
-        </div>
-      </div>
-      <button
-        v-for="item in operationNavItems"
-        :key="item.key"
-        class="operation-sidebar__item"
-        :class="{ 'is-active': item.active }"
-        type="button"
-      >
-        <component :is="navIconMap[item.key] || AppstoreOutlined" class="operation-sidebar__icon" />
-        <span>{{ item.label }}</span>
-      </button>
-      <button class="operation-sidebar__collapse" type="button">
-        <MenuFoldOutlined />
-      </button>
-    </aside>
-
-    <div class="operation-main">
-      <header class="operation-header">
-        <div class="operation-header__left">
-          <button class="operation-header__menu" type="button">
-            <MenuUnfoldOutlined />
-          </button>
-          <div class="operation-header__tab">
-            <span>运营驾驶舱</span>
-            <ReloadOutlined />
-          </div>
-        </div>
-      </header>
-
-      <main class="operation-content">
+    <main class="operation-content">
         <button class="operation-settings-trigger" type="button" @click="moduleSettingsOpen = !moduleSettingsOpen">
           <AppstoreOutlined />
         </button>
@@ -464,7 +430,6 @@
           </section>
         </div>
       </main>
-    </div>
 
     <a-modal
       v-model:open="destinationPrompt.open"
@@ -574,25 +539,6 @@ import { message, Modal } from 'ant-design-vue'
 import StorePerformanceModule from '@/components/dashboard/StorePerformanceModule.vue'
 import {
   AppstoreOutlined,
-  RocketOutlined,
-  SearchOutlined,
-  BarChartOutlined,
-  ClockCircleOutlined,
-  ShoppingOutlined,
-  TeamOutlined,
-  ShoppingCartOutlined,
-  CustomerServiceOutlined,
-  ProfileOutlined,
-  InboxOutlined,
-  CarOutlined,
-  BranchesOutlined,
-  DollarOutlined,
-  FileTextOutlined,
-  UserOutlined,
-  SettingOutlined,
-  ToolOutlined,
-  MenuFoldOutlined,
-  MenuUnfoldOutlined,
   ReloadOutlined,
   MoreOutlined,
   CloseOutlined,
@@ -618,7 +564,6 @@ import {
   inventoryNodeRows,
   operationModuleDefaults,
   operationModuleMeta,
-  operationNavItems,
   pickerRecords,
   redundantGroups,
   skuDepartments,
@@ -626,27 +571,6 @@ import {
   todoSections,
   warehouseTypeOptions
 } from '@/mock/operationDashboard'
-
-const navIconMap = {
-  search: SearchOutlined,
-  data: BarChartOutlined,
-  workbench: ClockCircleOutlined,
-  product: ShoppingOutlined,
-  supplier: TeamOutlined,
-  sales: DollarOutlined,
-  service: CustomerServiceOutlined,
-  order: ProfileOutlined,
-  purchase: ShoppingCartOutlined,
-  warehouse: InboxOutlined,
-  logistics: CarOutlined,
-  headway: BranchesOutlined,
-  finance: DollarOutlined,
-  profit: DollarOutlined,
-  report: FileTextOutlined,
-  hr: UserOutlined,
-  settings: SettingOutlined,
-  ops: ToolOutlined
-}
 
 const moduleOrder = ref(operationModuleMeta.map((module) => module.id))
 const moduleState = reactive(JSON.parse(JSON.stringify(operationModuleDefaults)))
@@ -1069,8 +993,7 @@ applyAgeFilters()
 
 <style scoped>
 .operation-shell {
-  min-height: 100vh;
-  display: flex;
+  min-height: 100%;
   background: #eef2f7;
   color: #1f2937;
 }

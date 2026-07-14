@@ -35,10 +35,12 @@
           <template #icon><WarningOutlined /></template>
           <span>异常工作台</span>
         </a-menu-item>
-        <a-menu-item key="/dashboard">
+        <a-sub-menu key="dashboard">
           <template #icon><BarChartOutlined /></template>
-          <span>数据看板</span>
-        </a-menu-item>
+          <template #title>数据看板</template>
+          <a-menu-item key="/chart/operationDashboard">运营驾驶舱</a-menu-item>
+          <a-menu-item key="/dashboard">数据看板</a-menu-item>
+        </a-sub-menu>
         <a-menu-item key="/performance">
           <template #icon><MonitorOutlined /></template>
           <span>店铺绩效看板</span>
@@ -114,6 +116,7 @@ const pathTitleMap = {
   '/orders/assign': '仓库分配',
   '/orders/customized': '定制订单',
   '/exceptions': '异常工作台',
+  '/chart/operationDashboard': '运营驾驶舱',
   '/dashboard': '数据看板',
   '/performance': '店铺绩效看板',
   '/wplus/dashboard': 'W+库存看板',
@@ -144,6 +147,8 @@ function syncFromRoute(path) {
     if (!openKeys.value.includes('orders')) openKeys.value = [...openKeys.value, 'orders']
   } else if (key.startsWith('/settings')) {
     if (!openKeys.value.includes('settings')) openKeys.value = [...openKeys.value, 'settings']
+  } else if (key === '/dashboard' || key.startsWith('/chart/')) {
+    if (!openKeys.value.includes('dashboard')) openKeys.value = [...openKeys.value, 'dashboard']
   }
   const tabKey = path
   const title = pathTitleMap[key] || '订单详情'

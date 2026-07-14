@@ -3,16 +3,11 @@ import MainLayout from '@/layout/MainLayout.vue'
 
 const routes = [
   {
-    path: '/chart/operationDashboard',
-    name: 'operationDashboard',
-    meta: { title: '运营驾驶舱' },
-    component: () => import('@/views/OperationDashboard.vue')
-  },
-  {
     path: '/',
     component: MainLayout,
     redirect: '/chart/operationDashboard',
     children: [
+      { path: 'chart/operationDashboard', name: 'operationDashboard', meta: { title: '运营驾驶舱' }, component: () => import('@/views/OperationDashboard.vue') },
       { path: 'orders', name: 'orders', meta: { title: '订单管理' }, component: () => import('@/views/OrderList.vue') },
       { path: 'orders/:id', name: 'orderDetail', meta: { title: '订单详情' }, component: () => import('@/views/OrderDetail.vue') },
       { path: 'orders/review', name: 'orderReview', meta: { title: '订单审核' }, component: () => import('@/views/OrderReview.vue') },
