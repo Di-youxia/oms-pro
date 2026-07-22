@@ -78,36 +78,45 @@ AMAZON_INDICATORS = [
 ]
 ```
 
-### 2.2 API 数据源（真实API）
-**API**: Amazon SP-API `GetCustomerMetrics`
-**响应格式**: XML
+### 2.2 API 数据源 (Amazon SP-API V2)
+**报告类型**: `GET_V2_SELLER_PERFORMANCE_REPORT`
+**获取方式**: 通过 `Reports API` 请求并下载 JSON 格式报告。
 
-```xml
-<CustomerMetricsReport>
-  <ShipmentPerformance>
-    <LateShipmentRate>0.018</LateShipmentRate>           <!-- 迟发率 1.8% -->
-    <OnTimeDeliveryRate>0.942</OnTimeDeliveryRate>       <!-- 准时交付 94.2% -->
-    <ValidTrackingRate>0.965</ValidTrackingRate>         <!-- 有效追踪 96.5% -->
-    <PreFulfillmentCancelRate>0.021</PreFulfillmentCancelRate>  <!-- 取消率 2.1% -->
-  </ShipmentPerformance>
-</CustomerMetricsReport>
-```
+#### 字段映射详细规格 (performanceMetrics)
 
-### 2.3 取值逻辑
+| OMS 指标 | 报告字段路径 | 说明 | 达标条件 |
+| :--- | :--- | :--- | :--- |
+| **迟发率 (LSR)** | `lateShipmentRate.rate` | 30天内延迟发货订单占比 | <= 4% |
+| **有效追踪率 (VTR)** | `validTrackingRate.rate` | 30天内有有效追踪信息的订单占比 | >= 95% |
+| **准时交付率 (OTDR)** | `onTimeDeliveryRate.rate` | 30天内准时送达客户的订单占比 | >= 90% |
+| **预配送取消率 (PCR)** | `preFulfillmentCancellationRate.rate` | 卖家在发货前取消的订单占比 | <= 2.5% |
+| **订单缺陷率 (ODR)** | `orderDefectRate.mfn.rate` | 60天内存在缺陷（负评/索赔/拒付）的自发货订单占比 | <= 1% |
+
+#### 取值逻辑代码参考 (JavaScript)
 ```javascript
-function parseAmazonMetrics(xmlString) {
-  const parser = new DOMParser()
-  const xml = parser.parseFromString(xmlString, 'text/xml')
+/**
+ * 解析 GET_V2_SELLER_PERFORMANCE_REPORT 报告数据
+ * @param {Object} reportData - 报告 JSON 原始内容
+ */
+function parseAmazonV2Report(reportData) {
+  const metrics = reportData.performanceMetrics;
   
-  // Amazon API 返回的是小数（0-1），需要 × 100 转换为百分比
+  // 转换函数：确保百分比格式统一（如果 API 返回 0.015，转换为 1.5）
+  const toPercent = (val) => (val != null ? Number(val) * 100 : null);
+
   return {
-    LSR: parseFloat(xml.querySelector('LateShipmentRate')?.textContent || 0) * 100,
-    OTDR: parseFloat(xml.querySelector('OnTimeDeliveryRate')?.textContent || 0) * 100,
-    VTR: parseFloat(xml.querySelector('ValidTrackingRate')?.textContent || 0) * 100,
-    CR: parseFloat(xml.querySelector('PreFulfillmentCancelRate')?.textContent || 0) * 100
-  }
+    LSR: toPercent(metrics.lateShipmentRate?.rate),
+    OTDR: toPercent(metrics.onTimeDeliveryRate?.rate),
+    VTR: toPercent(metrics.validTrackingRate?.rate),
+    CR: toPercent(metrics.preFulfillmentCancellationRate?.rate),
+    ODR: toPercent(metrics.orderDefectRate?.mfn?.rate),
+    // 基础信息
+    AHR: reportData.accountHealthRating?.ahrStatus,
+    period: metrics.lateShipmentRate?.reportingDateRange?.reportingDateTo
+  };
 }
 ```
+
 
 ### 2.4 Mock 数据示例
 ```javascript
@@ -143,42 +152,112 @@ WALMART_INDICATORS = [
 ```
 
 ### 3.2 API 数据源（真实API）
-**API**: Walmart Marketplace API `/v3/insights/validTrackingRate/summary`
+
+**API 家族**: Walmart Marketplace **Seller Performance API**（Insights 下的绩效指标）
+**基础域名**: `https://marketplace.walmartapis.com`
 **响应格式**: JSON
+**关键特征**：与 Amazon 单份聚合报告不同，Walmart **每个指标是一个独立的 `summary` 端点**，需要分别调用后再聚合。
+
+#### 端点映射表（Summary 端点，返回 JSON）
+
+| OMS 指标 | 端点路径 | 默认周期 | 支持周期 | 达标条件 |
+| :--- | :--- | :--- | :--- | :--- |
+| **准时送达 (OTDR)** | `GET /v3/insights/performance/otd/summary` | 30 天 | 14/30/60/90 天 | >= 90% |
+| **有效追踪 (VTR)** | `GET /v3/insights/performance/vtr/summary` | 30 天 | 14/30/60/90 天 | >= 99% |
+| **订单取消 (CR)** | `GET /v3/insights/performance/cancellations/summary` | 30 天 | 14/30/60/90 天 | <= 2% |
+| **卖家回复率 (SRR)** | `GET /v3/insights/performance/srr/summary` | 30 天 | 14/30/60/90 天 | >= 95% |
+| **延迟发货 (LSR)** | `GET /v3/insights/performance/lateShipment/summary` | 30 天 | 14/30/60/90 天 | <= 5% |
+| **退货率 (RR)** | `GET /v3/insights/performance/returns/summary` | 60 天 | 14/30/60/90 天 | <= 6% |
+| **负面反馈 (NFR)** | `GET /v3/insights/performance/negativeFeedback/summary` | 60 天 | 14/30/60/90 天 | <= 2% |
+| **未收到商品 (INR)** | `GET /v3/insights/performance/inr/summary` | 60 天 | 14/30/60/90 天 | <= 2% |
+
+> 除 Summary（JSON）端点外，每个指标还有对应的 **Report 端点（下载 .xlsx）**，用于根因分析，本模块只用 Summary 端点。
+
+#### 单个 Summary 端点响应结构（以 OTDR 为例）
 
 ```json
 {
-  "summary": {
-    "onTimeDeliveryRate": 96.5,      // 准时送达（已是百分比）
-    "validTrackingRate": 97.2,       // 有效跟踪
-    "cancellationRate": 1.5,         // 取消率
-    "sellerResponseRate": 98.0,      // 卖家回复率
-    "lateShipmentRate": 3.2,         // 延迟发货
-    "returnRate": 4.1,               // 退货率
-    "negativeFeedbackRate": 1.2,     // 负面反馈
-    "itemNotReceivedRate": 0.8       // 未收到商品
-  }
+  "payload": {
+    "reportDurationInDays": 30,
+    "cumulativeRate": 3.2,                // ⚠️ 关键取值字段（含义见下）
+    "cumulativeRateTrend": "IMPROVING",   // 趋势指示
+    "ordersImpacted": 42,                 // 受影响订单/客户数
+    "ordersImpactedTrend": "DECLINING",
+    "performanceStandard": 5,             // Walmart 定义的达标线
+    "riskLevel": "STANDARD",              // AT_RISK / STANDARD 等风险等级
+    "updatedTimestamp": "2026-06-04T06:30:00Z"
+  },
+  "sellerAccountableDrivers": { /* 计入绩效标准的驱动因素明细 */ },
+  "nonAccountableDrivers":    { /* 不计入绩效标准的驱动因素明细 */ },
+  "status": "OK"
 }
 ```
+
+**取值语义（来自官方文档，务必注意）**：
+- `sellerAccountableDrivers`：**计入**卖家绩效标准的指标（我们判定用这个）。
+- `nonAccountableDrivers`：**不计入**绩效标准的指标（仅供参考）。
+- 若响应只有单个 `Cumulative` 比率，应解释为 **卖家可归责比率（seller-accountable）**。
+- 若同时返回 `Seller Accountable` 与 `Overall/Cumulative`，则第二个是 **总比率 = 可归责 + 不可归责**；`Overall` 与 `Cumulative` 在此语境等价可互换。
+- **判定店铺状态时，统一取「卖家可归责比率」**，避免把平台/物流方原因算到卖家头上。
 
 ### 3.3 取值逻辑
 ```javascript
-function parseWalmartMetrics(jsonResponse) {
-  const { summary } = jsonResponse
-
-  // Walmart API 返回的已经是百分比，无需转换
+/**
+ * 解析单个 Walmart Seller Performance summary 端点响应
+ * @param {Object} resp - 单个指标端点的原始 JSON
+ * @returns {{rate:number|null, standard:number|null, risk:string|null, impacted:number|null, period:number|null}}
+ */
+function parseWalmartMetricSummary(resp) {
+  if (!resp || resp.status !== 'OK' || !resp.payload) return { rate: null }
+  const p = resp.payload
   return {
-    OTDR: summary.onTimeDeliveryRate,
-    VTR: summary.validTrackingRate,
-    CR: summary.cancellationRate,
-    SRR: summary.sellerResponseRate,
-    LSR: summary.lateShipmentRate,
-    RR: summary.returnRate,
-    NFR: summary.negativeFeedbackRate,
-    INR: summary.itemNotReceivedRate
+    // Walmart 返回的已是百分比数值（如 3.2 表示 3.2%），无需 ×100
+    // 统一取「卖家可归责」累计比率
+    rate: p.cumulativeRate ?? null,
+    standard: p.performanceStandard ?? null,   // Walmart 官方达标线
+    risk: p.riskLevel ?? null,                 // AT_RISK / STANDARD
+    impacted: p.ordersImpacted ?? null,        // 受影响订单数（可用于异常订单数）
+    period: p.reportDurationInDays ?? null
   }
 }
+
+/**
+ * 依次调用 8 个端点并聚合为店铺 values（伪代码，真实实现走后端代理）
+ */
+async function fetchWalmartStoreMetrics(client) {
+  const endpoints = {
+    OTDR: '/v3/insights/performance/otd/summary',
+    VTR:  '/v3/insights/performance/vtr/summary',
+    CR:   '/v3/insights/performance/cancellations/summary',
+    SRR:  '/v3/insights/performance/srr/summary',
+    LSR:  '/v3/insights/performance/lateShipment/summary',
+    RR:   '/v3/insights/performance/returns/summary',
+    NFR:  '/v3/insights/performance/negativeFeedback/summary',
+    INR:  '/v3/insights/performance/inr/summary'
+  }
+
+  const values = {}
+  for (const [key, path] of Object.entries(endpoints)) {
+    try {
+      const resp = await client.get(path)   // 需带 WM 鉴权头（见下）
+      values[key] = parseWalmartMetricSummary(resp).rate
+    } catch (e) {
+      values[key] = null                     // 单指标失败不影响其它指标
+    }
+  }
+  return values
+}
 ```
+
+#### 鉴权与请求头
+Walmart Marketplace API 采用 OAuth2（token 端点获取 `access_token`），每次请求需带：
+- `Authorization: Bearer <access_token>`
+- `WM_SEC.ACCESS_TOKEN: <access_token>`
+- `WM_QOS.CORRELATION_ID: <uuid>`（每次请求唯一）
+- `WM_SVC.NAME: Walmart Marketplace`
+- `Accept: application/json`
+
+> ⚠️ token 与密钥属于敏感信息，必须存放在后端/密钥管理服务中，前端不得直接持有；建议由后端代理统一调用后再下发给看板。
 
 ### 3.4 Mock 数据示例
 ```javascript
@@ -400,11 +479,15 @@ if (dataExpiredDays > 7) {
 ## 9. 总结
 
 ### 9.1 关键要点
-1. **Amazon API 返回小数需 ×100**，Walmart API 已是百分比
-2. **核心指标只有前4个**，用于判定店铺整体状态
-3. **gte 指标越高越好**（OTDR、VTR），**lte 指标越低越好**（CR、LSR）
-4. **预警阈值优于达标阈值**：warn是建议值，threshold是必须满足的最低要求
-5. **数据过期7天后不再显示**，避免误导决策
+1. **数据来源差异**：
+   - Amazon：单份聚合报告 `GET_V2_SELLER_PERFORMANCE_REPORT`，`rate` 为小数需 ×100。
+   - Walmart：**每个指标是独立 Summary 端点**（`/v3/insights/performance/*/summary`），`cumulativeRate` 已是百分比，无需转换，需分别调用后聚合。
+2. **Walmart 取「卖家可归责比率」**：优先用 `sellerAccountableDrivers` / 单一 `cumulativeRate`，`Overall/Cumulative` 为可归责+不可归责的总和，仅供参考。
+3. **核心指标只有前4个**，用于判定店铺整体状态。
+4. **gte 指标越高越好**（OTDR、VTR），**lte 指标越低越好**（CR、LSR）。
+5. **预警阈值优于达标阈值**：warn是建议值，threshold是必须满足的最低要求。
+6. **数据过期7天后不再显示**，避免误导决策。
+7. **鉴权信息属敏感数据**：Walmart OAuth token / Amazon SP-API 凭证必须由后端持有，前端不得直接调用。
 
 ### 9.2 Mock数据 vs 真实API
 当前第一期使用Mock数据模拟，真实API对接在第二期实现。Mock数据已包含：
